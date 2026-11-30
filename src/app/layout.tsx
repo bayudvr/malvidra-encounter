@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ToastProvider } from "@/components/toast";
 import { encounterBase } from "@/lib/encounter-activity";
+import { ActivityHubLink } from "@/components/ActivityHubLink";
 
 export const metadata: Metadata = {
   title: "Malvidra Encounter",
@@ -20,9 +21,7 @@ export default function RootLayout({
         <ToastProvider>
           {encounterBase && (
             <div className="border-b border-amber-900/50 bg-neutral-950 px-4 py-2 text-sm">
-              <a href="/" className="font-medium text-amber-300 hover:text-amber-200">
-                ← Back to Malvidra Game Hub
-              </a>
+              <ActivityHubLink />
             </div>
           )}
           {children}
