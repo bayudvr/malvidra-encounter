@@ -4,6 +4,7 @@ export const encounterPath = (path: string) => encounterBase + path;
 export const encounterWebsite = "https://malvidra-encounter.vercel.app";
 export const activityCookieOptions = encounterBase ? {
   name: "sb-malvidra-encounter-activity",
+  domain: "1575922929303294143.discordsays.com",
   path: "/encounter",
   sameSite: "none" as const,
   secure: true,

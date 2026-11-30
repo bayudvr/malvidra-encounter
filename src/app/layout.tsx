@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 import "./globals.css";
 import { ToastProvider } from "@/components/toast";
-import { ActivityFrameBridge } from "@/components/ActivityFrameBridge";
+import { encounterBase } from "@/lib/encounter-activity";
+import { ActivityHubLink } from "@/components/ActivityHubLink";
 
 export const metadata: Metadata = {
   title: "Malvidra Encounter",
@@ -17,7 +18,14 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full">
-        <ToastProvider><ActivityFrameBridge />{children}</ToastProvider>
+        <ToastProvider>
+          {encounterBase && (
+            <div className="border-b border-amber-900/50 bg-neutral-950 px-4 py-2 text-sm">
+              <ActivityHubLink />
+            </div>
+          )}
+          {children}
+        </ToastProvider>
       </body>
     </html>
   );
