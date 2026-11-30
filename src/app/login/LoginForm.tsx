@@ -1,7 +1,8 @@
 "use client";
 
-import { encounterBase } from "@/lib/encounter-activity";
-import { useState } from "react";
+import { encounterBase, encounterPath } from "@/lib/encounter-activity";
+import { useEffect, useRef, useState } from "react";
+import { activityDiscordSignIn, claimAutomaticDiscordAttempt } from "@/lib/activity-discord-client";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { Button, Input, Label } from "@/components/ui";
@@ -20,6 +21,33 @@ export function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const [discordStatus, setDiscordStatus] = useState("");
+  const [discordBusy, setDiscordBusy] = useState(false);
+  const attempted = useRef(false);
+  const discordLock = useRef(false);
+
+  async function signInActivity() {
+    if (discordLock.current) return;
+    discordLock.current = true;
+    setDiscordBusy(true);
+    try {
+      const { result } = await activityDiscordSignIn();
+      if (result === "signed_in" || result === "already_signed_in") {
+        window.location.replace(encounterPath(next));
+        return;
+      }
+      setDiscordStatus(result === "not_linked" ? "Link Discord from your existing Encounter account on the website first." : result === "not_configured" ? "Discord automatic login has not been enabled by the administrator." : "Discord sign-in unavailable. Use your existing account below.");
+    } finally { discordLock.current = false; setDiscordBusy(false); }
+  }
+
+  useEffect(() => {
+    if (attempted.current || params.get("signed_out") === "1" || !claimAutomaticDiscordAttempt()) return;
+    attempted.current = true;
+    void signInActivity();
+    // Run only once on arrival; explicit retry remains available.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function signInDiscord() {
     if (busy) return;
@@ -43,6 +71,7 @@ export function LoginForm() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (discordLock.current) return;
     setBusy(true);
     const supabase = createClient();
 
@@ -115,7 +144,7 @@ export function LoginForm() {
         />
       </div>
 
-      <Button type="submit" className="w-full" disabled={busy}>
+      <Button type="submit" className="w-full" disabled={busy || discordBusy}>
         {busy
           ? "Please wait…"
           : mode === "signup"
@@ -125,12 +154,15 @@ export function LoginForm() {
 
       {mode === "signin" && !encounterBase && <>
         <div className="border-t border-neutral-800 pt-4">
-          <Button type="button" className="w-full" disabled={busy} onClick={signInDiscord}>Sign in with Discord</Button>
+          <Button type="button" className="w-full" disabled={busy || discordBusy} onClick={signInDiscord}>Sign in with Discord</Button>
           <p className="mt-2 text-xs text-neutral-400">Already have rooms? Link Discord from your existing account before using Discord sign-in. Unlinked Discord accounts may create a new account.</p>
           {params.get("error") === "discord" && <p className="mt-2 text-sm text-red-400" role="alert">Discord sign-in could not be completed. Try again or use your existing email and password.</p>}
         </div>
       </>}
-      {encounterBase && <p className="text-xs text-neutral-400">Activity beta: use your existing Encounter account. Discord-only sign-in is available on the regular website; automatic handoff is not enabled yet.</p>}
+      {encounterBase && mode === "signin" && <div className="border-t border-neutral-800 pt-4">
+        <Button type="button" className="w-full" disabled={busy || discordBusy} onClick={() => void signInActivity()}>{discordBusy ? "Connecting Discord…" : "Continue with Discord"}</Button>
+        <p className="mt-2 text-xs text-neutral-400" role="status">{discordStatus || "Use your linked Encounter account. Email and password remain available."}</p>
+      </div>}
       <p className="text-center text-xs text-neutral-500">
         {mode === "signup" ? "Already have an account?" : "New here?"}{" "}
         <button
