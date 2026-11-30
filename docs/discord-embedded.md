@@ -22,6 +22,13 @@ Do not map third-party websites directly into the Activity origin. Existing asse
 
 No migrations or database writes are needed for this build. No production embedded deployment or Discord mapping is enabled by this PR.
 
-## Cross-origin Activity iframe
+## Discord Activity navigation
 
-The Hub embeds this dedicated Vercel production origin directly as a cross-origin child frame, rather than proxying executable VTT HTML onto the Hub's own origin. This preserves origin isolation between the Hub and the privileged DM application. Activity auth cookies must be host-only, Secure, SameSite=None, Partitioned and scoped to `/encounter`; never set the cookie Domain to `discordsays.com` when the iframe is hosted on Vercel. The parent iframe may grant scripts, forms and same-origin to the child because the Vercel origin is cross-origin from the Hub; do not use the same flags for a same-origin `/.proxy/encounter` frame. Test browser CSP frame-src support and CHIPS cookie persistence in Discord desktop/web before enabling sessions. The Vercel production URL must be public while previews remain protected. If Discord blocks cross-origin child frames or CHIPS, stop and use a dedicated Discord Activity origin/secure bridge rather than weakening same-origin sandbox protections.
+Discord sandboxes Activities behind its own proxy and CSP. Do not load the Vercel host directly in a nested iframe: the external frame request can be blocked by the Activity CSP. Launch the VTT as a top-level Activity route by navigating to `/encounter/login`; the `/encounter` URL mapping forwards the route to `malvidra-encounter-activity.vercel.app/encounter`. This avoids a same-origin nested iframe and keeps the Hub document and its scripts unloaded while the privileged VTT is active. The VTT layout provides a plain `/` link back to the Hub.
+
+Keep these Developer Portal URL mappings:
+
+- `/encounter` -> `malvidra-encounter-activity.vercel.app/encounter`
+- `/encounter-supabase` -> `ldrpyeghbsbgbmqyvsbr.supabase.co`
+
+The browser Supabase client, Realtime WebSocket, reference assets and image API must use their mapped Discord proxy paths. For this Activity-only build, the Supabase cookie must use the full Activity origin as its Domain (`1575922929303294143.discordsays.com`), Path `/encounter`, Secure, SameSite=None and Partitioned. Keep the normal website build's cookie configuration unchanged. A cookie Path is not a security boundary against scripts on the same Activity origin, so keep the Hub and VTT code trusted, avoid arbitrary third-party scripts, and do not expose a privileged DM session through untrusted HTML.
