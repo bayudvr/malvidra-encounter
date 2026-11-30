@@ -17,6 +17,8 @@ export function MemberPanel({
   const toast = useToast();
   const isDM = room.role === "dm";
   const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [activityLink, setActivityLink] = useState("");
   const [changing, setChanging] = useState(false);
   const roleLock = useRef(false);
   const code = room.room?.invite_code;
@@ -34,6 +36,31 @@ export function MemberPanel({
     } catch {
       toast.error("Could not copy");
     }
+  }
+
+  async function inviteDiscord() {
+    if (!isDM || !code || !/^[A-Z0-9]{8}$/.test(code) || sharing) return;
+    const link = "https://discord.com/activities/1575922929303294143?custom_id=" + encodeURIComponent("encounter-" + code);
+    setActivityLink(link);
+    setSharing(true);
+    try {
+      // First-party SDK bundle served by the Activity Hub on the same mapped origin.
+      const modulePath = "/encounter-discord.js";
+      const sdk = await import(/* webpackIgnore: true */ modulePath) as { shareEncounterInvite: (value: string) => Promise<boolean> };
+      if (await sdk.shareEncounterInvite(code)) toast.success("Discord invitation shared");
+    } catch {
+      toast.info("Discord share dialog unavailable. Copy the Activity invite link below.");
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  async function copyActivityInvite() {
+    if (!activityLink) return;
+    try {
+      await navigator.clipboard.writeText(activityLink);
+      toast.success("Activity invite copied");
+    } catch { toast.info("Select and copy the invite link manually."); }
   }
 
   const [editingName, setEditingName] = useState<string | null>(null);
@@ -93,6 +120,10 @@ export function MemberPanel({
           <Button size="sm" variant="secondary" className="mt-2 w-full" onClick={copy}>
             {copied ? "Copied!" : "Copy invite link"}
           </Button>
+          {encounterBase && <>
+            <Button size="sm" className="mt-2 w-full" disabled={sharing} onClick={() => void inviteDiscord()}>{sharing ? "Opening Discord…" : "Invite via Discord Activity"}</Button>
+            {activityLink && <div className="mt-2 space-y-1"><input readOnly aria-label="Activity invite link" value={activityLink} onFocus={(event) => event.currentTarget.select()} className="w-full rounded border border-neutral-700 bg-neutral-950 p-1 text-xs" /><Button size="sm" variant="secondary" className="w-full" onClick={() => void copyActivityInvite()}>Copy Activity invite</Button></div>}
+          </>}
         </div>
       )}
 
