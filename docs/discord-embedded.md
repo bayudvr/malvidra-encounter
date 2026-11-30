@@ -21,3 +21,7 @@ Do not map third-party websites directly into the Activity origin. Existing asse
 - SSO from Discord SDK is not implemented. OAuth access tokens are not Supabase ID tokens. Investigate a normal PKCE authorization handoff with a one-time challenge and proof of the linked identity; never authorize based on display name or email alone. The standalone OAuth login remains supported.
 
 No migrations or database writes are needed for this build. No production embedded deployment or Discord mapping is enabled by this PR.
+
+## Cross-origin Activity iframe
+
+The Hub embeds this dedicated Vercel production origin directly as a cross-origin child frame, rather than proxying executable VTT HTML onto the Hub's own origin. This preserves origin isolation between the Hub and the privileged DM application. Activity auth cookies must be host-only, Secure, SameSite=None, Partitioned and scoped to `/encounter`; never set the cookie Domain to `discordsays.com` when the iframe is hosted on Vercel. The parent iframe may grant scripts, forms and same-origin to the child because the Vercel origin is cross-origin from the Hub; do not use the same flags for a same-origin `/.proxy/encounter` frame. Test browser CSP frame-src support and CHIPS cookie persistence in Discord desktop/web before enabling sessions. The Vercel production URL must be public while previews remain protected. If Discord blocks cross-origin child frames or CHIPS, stop and use a dedicated Discord Activity origin/secure bridge rather than weakening same-origin sandbox protections.
