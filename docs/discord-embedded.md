@@ -28,7 +28,10 @@ Discord sandboxes Activities behind its own proxy and CSP. Do not load the Verce
 
 Keep these Developer Portal URL mappings:
 
-- `/encounter` -> `malvidra-encounter-activity.vercel.app/encounter`
 - `/encounter-supabase` -> `ldrpyeghbsbgbmqyvsbr.supabase.co`
+- `/encounter` -> `malvidra-encounter-activity.vercel.app/encounter`
+- `/` -> `malvidra-discord-activity.vercel.app` (Hub, last because it is the shortest prefix)
+
+Discord matches URL mappings by prefix. Keep the more-specific `/encounter-supabase` and `/encounter` entries above `/`; otherwise the root mapping can capture their requests.
 
 The browser Supabase client, Realtime WebSocket, reference assets and image API must use their mapped Discord proxy paths. For this Activity-only build, the Supabase cookie must use the full Activity origin as its Domain (`1575922929303294143.discordsays.com`), Path `/encounter`, Secure, SameSite=None and Partitioned. Keep the normal website build's cookie configuration unchanged. A cookie Path is not a security boundary against scripts on the same Activity origin, so keep the Hub and VTT code trusted, avoid arbitrary third-party scripts, and do not expose a privileged DM session through untrusted HTML.
