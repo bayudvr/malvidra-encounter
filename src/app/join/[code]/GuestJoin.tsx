@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { activityDiscordSignIn, isDiscordActivity } from "@/lib/activity-discord-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -14,9 +15,27 @@ export function GuestJoin({ code }: { code: string }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [discordBusy, setDiscordBusy] = useState(false);
+  const attempted = useRef(false);
+  const discordLock = useRef(false);
+
+  useEffect(() => {
+    if (!isDiscordActivity() || attempted.current) return;
+    attempted.current = true;
+    discordLock.current = true;
+    setDiscordBusy(true);
+    void activityDiscordSignIn().then(({ result, name: discordName }) => {
+      if (result === "signed_in" || result === "already_signed_in") {
+        window.location.reload();
+        return;
+      }
+      if (discordName) setName(current => current || discordName);
+    }).finally(() => { discordLock.current = false; setDiscordBusy(false); });
+  }, []);
+
   async function joinAsGuest(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || discordLock.current) return;
     setBusy(true);
     const supabase = createClient();
     try {
@@ -75,8 +94,8 @@ export function GuestJoin({ code }: { code: string }) {
             placeholder="Thorne Ironfist"
           />
         </div>
-        <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? "Joining…" : "Join as guest"}
+        <Button type="submit" className="w-full" disabled={busy || discordBusy}>
+          {discordBusy ? "Connecting Discord…" : busy ? "Joining…" : "Join as guest"}
         </Button>
         <p className="text-center text-xs text-neutral-500">
           No account needed. Are you the DM or have an account?{" "}
