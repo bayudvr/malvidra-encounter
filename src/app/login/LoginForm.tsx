@@ -13,7 +13,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const toast = useToast();
   const requestedNext = params.get("next");
-  const next = requestedNext && /^\/rooms(?:\/|\?|$)/.test(requestedNext) && !requestedNext.includes("\\") ? requestedNext : "/rooms";
+  const next = requestedNext && /^(?:\/rooms(?:\/|\?|$)|\/join\/[A-Z0-9]{8}$)/.test(requestedNext) && !requestedNext.includes("\\") ? requestedNext : "/rooms";
 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [displayName, setDisplayName] = useState("");
