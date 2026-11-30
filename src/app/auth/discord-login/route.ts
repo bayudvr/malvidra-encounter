@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
   const next = url.searchParams.get("next");
-  const target = next && /^\/rooms(?:\/|\?|$)/.test(next) && !next.includes("\\") ? next : "/rooms";
+  const target = next && /^(?:\/rooms(?:\/|\?|$)|\/join\/[A-Z0-9]{8}$)/.test(next) && !next.includes("\\") ? next : "/rooms";
   const fail = () => NextResponse.redirect(new URL("/login?error=discord", url.origin));
   const code = url.searchParams.get("code");
   if (!code || url.searchParams.has("error")) return fail();
