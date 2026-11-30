@@ -2,7 +2,7 @@
 
 import { encounterBase, encounterPath } from "@/lib/encounter-activity";
 import { useEffect, useRef, useState } from "react";
-import { activityDiscordSignIn, isDiscordActivity } from "@/lib/activity-discord-client";
+import { activityDiscordSignIn, claimAutomaticDiscordAttempt } from "@/lib/activity-discord-client";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { Button, Input, Label } from "@/components/ui";
@@ -42,7 +42,7 @@ export function LoginForm() {
   }
 
   useEffect(() => {
-    if (!isDiscordActivity() || attempted.current || params.get("signed_out") === "1") return;
+    if (attempted.current || params.get("signed_out") === "1" || !claimAutomaticDiscordAttempt()) return;
     attempted.current = true;
     void signInActivity();
     // Run only once on arrival; explicit retry remains available.
