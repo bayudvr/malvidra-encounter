@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type MouseEvent } from "react";
 
 const ACTIVITY_QUERY_KEY = "malvidra-discord-activity-query";
 
@@ -15,7 +15,7 @@ export function ActivityHubLink() {
     }
   }, []);
 
-  function returnToHub(event: React.MouseEvent<HTMLAnchorElement>) {
+  function returnToHub(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
     let search = window.location.search;
     if (!search) {
