@@ -18,14 +18,18 @@ export function ActivityHubLink() {
   function returnToHub(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
     let search = window.location.search;
-    if (!search) {
+    if (!new URLSearchParams(search).has("frame_id")) {
       try {
         search = sessionStorage.getItem(ACTIVITY_QUERY_KEY) ?? "";
       } catch {
         search = "";
       }
     }
-    window.location.assign("/" + search);
+    const params = new URLSearchParams(search);
+    params.delete("custom_id");
+    params.delete("next");
+    params.delete("room");
+    window.location.assign("/" + (params.size ? "?" + params.toString() : ""));
   }
 
   return (
