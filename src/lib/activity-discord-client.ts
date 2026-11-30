@@ -27,3 +27,13 @@ export function activityDiscordSignIn(): Promise<DiscordSignInResult> {
   })().catch(() => ({ result: "unavailable" })).finally(() => { pending = undefined; });
   return pending;
 }
+
+export function claimAutomaticDiscordAttempt(): boolean {
+  if (!isDiscordActivity()) return false;
+  try {
+    const key = "malvidra-encounter-auto-attempt";
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, "1");
+  } catch { return false; }
+  return true;
+}
