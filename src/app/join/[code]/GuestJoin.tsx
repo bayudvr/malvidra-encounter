@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { activityDiscordSignIn, isDiscordActivity } from "@/lib/activity-discord-client";
+import { activityDiscordSignIn, claimAutomaticDiscordAttempt } from "@/lib/activity-discord-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -20,7 +20,7 @@ export function GuestJoin({ code }: { code: string }) {
   const discordLock = useRef(false);
 
   useEffect(() => {
-    if (!isDiscordActivity() || attempted.current) return;
+    if (attempted.current || !claimAutomaticDiscordAttempt()) return;
     attempted.current = true;
     discordLock.current = true;
     setDiscordBusy(true);
