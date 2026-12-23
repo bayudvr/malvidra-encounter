@@ -4,18 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { useToast } from "@/components/toast";
+import { isDiscordActivity } from "@/lib/activity-discord-client";
+import { externalSheetProvider, safeSheetUrl } from "@/lib/character-sheet-url";
 import type { RoomStore } from "@/lib/room/useRoomState";
 import type { Token } from "@/lib/room/types";
-
-function safeSheetUrl(value: string) {
-  try {
-    const url = new URL(value.trim());
-    if (url.protocol !== "https:" || !url.hostname || url.username || url.password || url.href.length > 2048) return null;
-    return url.href;
-  } catch {
-    return null;
-  }
-}
 
 type Bounds = { x: number; y: number; w: number; h: number };
 const MARGIN = 8;
@@ -45,6 +37,7 @@ export function TokenCharacterSheet({ room, token, onClose }: { room: RoomStore;
   const [moving, setMoving] = useState(false);
   const [preview, setPreview] = useState(true);
   const gesture = useRef<{ kind: "move" | "resize"; startX: number; startY: number; bounds: Bounds; pointerId: number } | null>(null);
+  const shareLink = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState(false);
@@ -53,6 +46,8 @@ export function TokenCharacterSheet({ room, token, onClose }: { room: RoomStore;
   const [failed, setFailed] = useState(false);
   const supabase = room.supabase;
   const tokenId = token.id;
+  const provider = url ? externalSheetProvider(url) : null;
+  const canPreview = !provider && !isDiscordActivity();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -124,6 +119,18 @@ export function TokenCharacterSheet({ room, token, onClose }: { room: RoomStore;
     setPreview(true);
   }
 
+  async function copySheetLink() {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Character sheet link copied.");
+    } catch {
+      shareLink.current?.focus();
+      shareLink.current?.select();
+      toast.info("Copy the selected link and open it in your browser.");
+    }
+  }
+
   if (room.role !== "dm" && (room.role !== "player" || token.owner_user_id !== room.userId)) return null;
 
   return createPortal(
@@ -150,10 +157,10 @@ export function TokenCharacterSheet({ room, token, onClose }: { room: RoomStore;
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-2" style={{ display: minimized ? "none" : undefined }}>
         {url && <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="rounded bg-amber-500 px-3 py-2 text-xs font-semibold text-neutral-950">Open externally ↗</a>
-          <button type="button" className="rounded border border-neutral-700 px-3 py-2 text-xs" title="Open a separate browser window for sites that restrict embedding" onClick={() => window.open(url, "_blank", "popup,noopener,noreferrer,width=760,height=800,resizable=yes,scrollbars=yes")}>Pop-up ↗</button>
+          <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="rounded bg-amber-500 px-3 py-2 text-xs font-semibold text-neutral-950">{provider ? `Open in ${provider}` : "Open in browser"} ↗</a>
+          {canPreview && <button type="button" className="rounded border border-neutral-700 px-3 py-2 text-xs" title="Open a separate browser window" onClick={() => window.open(url, "_blank", "popup,noopener,noreferrer,width=760,height=800,resizable=yes,scrollbars=yes")}>Pop-up ↗</button>}
           {!editing && <button type="button" className="rounded border border-neutral-700 px-3 py-2 text-xs" onClick={() => setEditing(true)}>Edit link</button>}
-          {!editing && <button type="button" className="rounded border border-neutral-700 px-3 py-2 text-xs" onClick={() => setPreview(!preview)}>{preview ? "Hide preview" : "Show preview"}</button>}
+          {canPreview && !editing && <button type="button" className="rounded border border-neutral-700 px-3 py-2 text-xs" onClick={() => setPreview(!preview)}>{preview ? "Hide preview" : "Show preview"}</button>}
         </div>}
         {loading ? <p className="text-sm text-neutral-400">Loading…</p> : failed ? (
           <button type="button" onClick={() => void load()} className="rounded border border-neutral-700 p-2 text-sm">Unable to load link. Retry</button>
@@ -164,7 +171,7 @@ export function TokenCharacterSheet({ room, token, onClose }: { room: RoomStore;
                 <label className="block text-xs text-neutral-400">Character sheet HTTPS link
                   <input type="url" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="https://…" maxLength={2048} className="mt-1 min-h-11 w-full rounded border border-neutral-700 bg-neutral-900 px-2 text-base" />
                 </label>
-                <p className="text-xs text-neutral-400">Visible to the DM and this token's owner only. The sheet provider's sharing settings still apply.</p>
+                <p className="text-xs text-neutral-400">The DM and token owner can see this link. The sheet provider controls access to the sheet.</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="submit" disabled={busy} className="rounded bg-amber-500 px-3 py-2 font-semibold text-neutral-950 disabled:opacity-50">Save link</button>
                   {url && <button type="button" disabled={busy} onClick={() => void save("")} className="rounded border border-red-800 px-3 py-2 text-red-300">Remove link</button>}
@@ -172,11 +179,24 @@ export function TokenCharacterSheet({ room, token, onClose }: { room: RoomStore;
                 </div>
               </form>
             )}
-            {url && !editing && (
+            {url && !editing && canPreview && preview && (
               <>
-                <p className="shrink-0 text-xs text-neutral-400">Any HTTPS link works externally. Some sites block embedded previews or require sign-in; use Open externally if the preview fails.</p>
-                {preview && <iframe title={`${token.label} character sheet`} src={url} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 rounded-lg border border-neutral-700 bg-white" style={{ pointerEvents: moving ? "none" : undefined }} />}
+                <p className="shrink-0 text-xs text-neutral-400">If the preview is blank or asks you to sign in, open the sheet in your browser.</p>
+                <iframe title={`${token.label} character sheet`} src={url} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 rounded-lg border border-neutral-700 bg-white" style={{ pointerEvents: moving ? "none" : undefined }} />
               </>
+            )}
+            {url && !editing && !canPreview && (
+              <div className="min-h-0 space-y-2 overflow-y-auto rounded-lg border border-neutral-700 p-3">
+                <p className="text-xs text-neutral-300">
+                  Open the sheet in your browser to use your account and the provider’s sharing permissions.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <input ref={shareLink} aria-label="Saved character sheet link" readOnly
+                    value={url} onFocus={(event) => event.currentTarget.select()}
+                    className="min-h-10 min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-900 px-2 text-base" />
+                  <button type="button" onClick={() => void copySheetLink()} className="min-h-10 rounded border border-neutral-700 px-3 py-2 text-xs">Copy link</button>
+                </div>
+              </div>
             )}
           </>
         )}
