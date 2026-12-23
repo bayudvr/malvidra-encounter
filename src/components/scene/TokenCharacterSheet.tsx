@@ -79,6 +79,7 @@ export function TokenCharacterSheet({ room, token }: { room: RoomStore; token: T
         View charsheet
       </button>
       <dialog ref={dialog} className="m-auto h-[92dvh] w-[min(96vw,70rem)] max-w-none rounded-xl border border-neutral-700 bg-neutral-950 p-0 text-neutral-100 backdrop:bg-black/70" aria-label={`${token.label} character sheet`}
+        role="dialog" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}
         onClose={() => { setOpened(false); setUrl(null); setDraft(""); setEditing(false); }}>
         <div className="flex h-full min-h-0 flex-col gap-2 p-3">
           <div className="flex flex-wrap items-center gap-2">
