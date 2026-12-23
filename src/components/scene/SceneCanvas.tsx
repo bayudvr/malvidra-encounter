@@ -17,6 +17,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useImage } from "@/lib/useImage";
 import { useToast } from "@/components/toast";
 import { TokenBattleStats } from "@/components/scene/TokenBattleStats";
+import { TokenCharacterSheet } from "@/components/scene/TokenCharacterSheet";
 import { rollLoot, type LootResult } from "@/lib/loot";
 import { stripTags } from "@/lib/reference/render";
 import type { RoomStore } from "@/lib/room/useRoomState";
@@ -3922,7 +3923,7 @@ export function SceneCanvas({
         );
       })()}
 
-      {isDM && selectedToken && (
+      {!readOnly && isDM && selectedToken && (
         <TokenInspector
           key={selectedToken.id}
           room={room}
@@ -3931,7 +3932,7 @@ export function SceneCanvas({
         />
       )}
 
-      {room.role === "player" && selectedToken && selectedToken.owner_user_id === room.userId && (
+      {!readOnly && room.role === "player" && selectedToken && selectedToken.owner_user_id === room.userId && (
         <PlayerTokenPanel
           key={selectedToken.id}
           room={room}
@@ -4674,6 +4675,8 @@ function TokenInspector({
         </button>
       </div>
 
+      <TokenCharacterSheet room={room} token={token} />
+
       <label className="mb-1 block text-xs text-neutral-500">Label</label>
       <input
         value={label}
@@ -5011,6 +5014,8 @@ function PlayerTokenPanel({
           ✕
         </button>
       </div>
+
+      <TokenCharacterSheet room={room} token={token} />
 
       <TokenBattleStats room={room} token={token} combatant={combatant} />
 
