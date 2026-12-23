@@ -145,12 +145,13 @@ export function TokenCharacterSheet({ room, token, onClose }: { room: RoomStore;
           }}>
           ⠿ {token.label} · Character sheet
         </button>
-        <button type="button" onClick={() => setMinimized(!minimized)} className="grid min-h-9 min-w-9 place-items-center rounded bg-neutral-800" aria-label={minimized ? "Restore character sheet" : "Minimize character sheet"}>{minimized ? "□" : "−"}</button>
-        <button type="button" onClick={onClose} className="grid min-h-9 min-w-9 place-items-center rounded bg-neutral-800" aria-label="Close character sheet">✕</button>
+        <button type="button" onClick={() => setMinimized(!minimized)} className="grid h-9 w-9 shrink-0 place-items-center rounded bg-neutral-800" aria-label={minimized ? "Restore character sheet" : "Minimize character sheet"}>{minimized ? "□" : "−"}</button>
+        <button type="button" onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center rounded bg-neutral-800" aria-label="Close character sheet">✕</button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-2" style={{ display: minimized ? "none" : undefined }}>
         {url && <div className="flex shrink-0 flex-wrap items-center gap-2">
           <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="rounded bg-amber-500 px-3 py-2 text-xs font-semibold text-neutral-950">Open externally ↗</a>
+          <button type="button" className="rounded border border-neutral-700 px-3 py-2 text-xs" title="Open a separate browser window for sites that restrict embedding" onClick={() => window.open(url, "_blank", "popup,noopener,noreferrer,width=760,height=800,resizable=yes,scrollbars=yes")}>Pop-up ↗</button>
           {!editing && <button type="button" className="rounded border border-neutral-700 px-3 py-2 text-xs" onClick={() => setEditing(true)}>Edit link</button>}
           {!editing && <button type="button" className="rounded border border-neutral-700 px-3 py-2 text-xs" onClick={() => setPreview(!preview)}>{preview ? "Hide preview" : "Show preview"}</button>}
         </div>}
