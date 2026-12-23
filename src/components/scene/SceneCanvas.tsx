@@ -411,6 +411,7 @@ export function SceneCanvas({
   // Token selection is a set — one token shows the inspector, several show the
   // bulk-action bar and drag/hide together. DM only.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [sheetTokenId, setSheetTokenId] = useState<string | null>(null);
   // Shift held: suppresses stage panning so a shift-drag on empty map draws a
   // marquee instead. Reset on blur so it can't get stuck.
   const [shiftHeld, setShiftHeld] = useState(false);
@@ -2218,6 +2219,7 @@ export function SceneCanvas({
       ? (room.tokens.find((t) => t.id === selectedIds[0]) ?? null)
       : null;
   const selectedTokens = room.tokens.filter((t) => selectedIds.includes(t.id));
+  const sheetToken = room.tokens.find((t) => t.id === sheetTokenId) ?? null;
 
   function toggleTokenSelection(id: string, additive: boolean) {
     setSelectedIds((prev) => {
@@ -3929,6 +3931,7 @@ export function SceneCanvas({
           room={room}
           token={selectedToken}
           onClose={() => setSelectedIds([])}
+          onOpenSheet={() => setSheetTokenId(selectedToken.id)}
         />
       )}
 
@@ -3938,7 +3941,12 @@ export function SceneCanvas({
           room={room}
           token={selectedToken}
           onClose={() => setSelectedIds([])}
+          onOpenSheet={() => setSheetTokenId(selectedToken.id)}
         />
+      )}
+
+      {!readOnly && sheetToken && (isDM || (room.role === "player" && sheetToken.owner_user_id === room.userId)) && (
+        <TokenCharacterSheet key={sheetToken.id} room={room} token={sheetToken} onClose={() => setSheetTokenId(null)} />
       )}
 
       {isDM && selectedTokens.length > 1 && (
@@ -4502,10 +4510,12 @@ function TokenInspector({
   room,
   token,
   onClose,
+  onOpenSheet,
 }: {
   room: RoomStore;
   token: RoomStore["tokens"][number];
   onClose: () => void;
+  onOpenSheet: () => void;
 }) {
   const toast = useToast();
   const { style: dragStyle, dragHandleProps } = usePanelDrag(token.id);
@@ -4675,7 +4685,7 @@ function TokenInspector({
         </button>
       </div>
 
-      <TokenCharacterSheet room={room} token={token} />
+      <button type="button" onClick={onOpenSheet} className="mb-2 min-h-10 w-full rounded-lg border border-amber-800 bg-amber-950/40 px-2 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-900/40">View charsheet</button>
 
       <label className="mb-1 block text-xs text-neutral-500">Label</label>
       <input
@@ -4936,10 +4946,12 @@ function PlayerTokenPanel({
   room,
   token,
   onClose,
+  onOpenSheet,
 }: {
   room: RoomStore;
   token: RoomStore["tokens"][number];
   onClose: () => void;
+  onOpenSheet: () => void;
 }) {
   const toast = useToast();
   const auras = room.tokenAuras.filter((a) => a.token_id === token.id);
@@ -5015,7 +5027,7 @@ function PlayerTokenPanel({
         </button>
       </div>
 
-      <TokenCharacterSheet room={room} token={token} />
+      <button type="button" onClick={onOpenSheet} className="mb-2 min-h-10 w-full rounded-lg border border-amber-800 bg-amber-950/40 px-2 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-900/40">View charsheet</button>
 
       <TokenBattleStats room={room} token={token} combatant={combatant} />
 
