@@ -3946,7 +3946,7 @@ export function SceneCanvas({
       )}
 
       {!readOnly && sheetToken && (isDM || (room.role === "player" && sheetToken.owner_user_id === room.userId)) && (
-        <TokenCharacterSheet key={sheetToken.id} room={room} token={sheetToken} onClose={() => setSheetTokenId(null)} />
+        <TokenCharacterSheet key={`sheet-${sheetToken.id}`} room={room} token={sheetToken} onClose={() => setSheetTokenId(null)} />
       )}
 
       {isDM && selectedTokens.length > 1 && (
