@@ -1,6 +1,6 @@
-import { activityImageUrl } from "@/lib/encounter-activity";
 import type { ReactNode } from "react";
 
+import { ResilientImage } from "@/components/ResilientImage";
 // 5etools' `entries` fields use a small recursive markup language: plain strings hold inline
 // {@tag ...} references (dice, conditions, spell links, ...), and structured nodes nest further
 // entries (lists, named sub-sections, items). This is a "good enough for a quick-reference
@@ -67,8 +67,12 @@ function ImageNode({ node, keyPrefix }: { node: { [key: string]: unknown }; keyP
   const title = typeof node["title"] === "string" ? (node["title"] as string) : undefined;
   return (
     <figure key={keyPrefix} className="mb-2 last:mb-0">
-      {/* eslint-disable-next-line @next/next/no-img-element -- external, unknown-dimension 5etools/GitHub-hosted images; next/image's domain allowlist + fixed sizing isn't a fit here. */}
-      <img src={activityImageUrl(src)} alt={title ?? ""} className="max-w-full rounded border border-neutral-800" />
+      <ResilientImage
+        src={src}
+        alt={title ?? ""}
+        className="max-w-full rounded border border-neutral-800"
+        fallback={<p className="text-xs text-neutral-400">Image unavailable.</p>}
+      />
       {title && <figcaption className="mt-1 text-[10px] text-neutral-500">{title}</figcaption>}
     </figure>
   );

@@ -1,45 +1,65 @@
 "use client";
 
-import { activityImageUrl } from "@/lib/encounter-activity";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+
+import { imageSources } from "@/lib/encounter-activity";
+import { ImageProxyContext } from "@/lib/image-proxy-context";
 
 type Status = "loading" | "loaded" | "failed";
 
 /** Minimal replacement for the `use-image` package. */
 export function useImage(url: string | null | undefined) {
-  const [image, setImage] = useState<HTMLImageElement | undefined>(undefined);
-  const [status, setStatus] = useState<Status>("loading");
+  const proxyPath = useContext(ImageProxyContext);
+  const [result, setResult] = useState<{
+    url: string;
+    proxyPath: string;
+    image?: HTMLImageElement;
+  }>();
 
   useEffect(() => {
-    if (!url) {
-      setImage(undefined);
-      setStatus("failed");
-      return;
+    if (!url) return;
+    const original = url;
+    const sources = imageSources(original, proxyPath).map((src) => ({ src, cors: true }));
+    if (/^(?:https?:)?\/\//i.test(original.trim())) sources.push({ src: original, cors: false });
+
+    let detach = () => {};
+    function load(index: number) {
+      const attempt = sources[index];
+      if (!attempt) {
+        setResult({ url: original, proxyPath });
+        return;
+      }
+
+      const img = new window.Image();
+      if (attempt.cors) img.crossOrigin = "anonymous";
+      const next = () => {
+        detach();
+        img.removeAttribute("src");
+        load(index + 1);
+      };
+      // Give the server proxy time to finish its bounded upstream fetch.
+      const timer = index + 1 < sources.length
+        ? window.setTimeout(next, attempt.src.startsWith(proxyPath + "?") ? 15_000 : 10_000)
+        : undefined;
+      detach = () => {
+        window.clearTimeout(timer);
+        img.onload = null;
+        img.onerror = null;
+      };
+      img.onload = () => {
+        detach();
+        setResult({ url: original, proxyPath, image: img });
+      };
+      img.onerror = next;
+      img.src = attempt.src;
     }
-    setStatus("loading");
-    const img = new window.Image();
-    img.crossOrigin = "anonymous";
-    let cancelled = false;
+    load(0);
+    return () => detach();
+  }, [url, proxyPath]);
 
-    img.onload = () => {
-      if (cancelled) return;
-      setImage(img);
-      setStatus("loaded");
-    };
-    img.onerror = () => {
-      if (cancelled) return;
-      // Retry once without CORS — still renders, just not exportable.
-      const fallback = new window.Image();
-      fallback.onload = () => !cancelled && (setImage(fallback), setStatus("loaded"));
-      fallback.onerror = () => !cancelled && setStatus("failed");
-      fallback.src = activityImageUrl(url);
-    };
-    img.src = activityImageUrl(url);
-
-    return () => {
-      cancelled = true;
-    };
-  }, [url]);
-
+  if (!url) return [undefined, "failed"] as const;
+  const current = result?.url === url && result.proxyPath === proxyPath ? result : undefined;
+  const image = current?.image;
+  const status: Status = image ? "loaded" : current ? "failed" : "loading";
   return [image, status] as const;
 }

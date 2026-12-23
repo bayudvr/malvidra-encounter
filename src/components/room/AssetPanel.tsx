@@ -1,8 +1,8 @@
 "use client";
 
-import { activityImageUrl } from "@/lib/encounter-activity";
 import { useState } from "react";
 
+import { ResilientImage } from "@/components/ResilientImage";
 import { Button, Input, Label, Modal, Panel } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { ImageUploadButton } from "@/components/room/ImageUploadButton";
@@ -374,31 +374,32 @@ function AssetRow({
       e.dataTransfer.effectAllowed = "copy";
     },
   };
+  const fallback = (
+    <span
+      {...dragProps}
+      style={{ background: colorFromString(asset.name) }}
+      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-neutral-950 ${
+        canDrop ? "cursor-grab active:cursor-grabbing" : ""
+      }`}
+    >
+      {tokenInitials(asset.name)}
+    </span>
+  );
 
   return (
     <li className="space-y-1 rounded px-1 py-1 text-sm hover:bg-neutral-800/50">
       <div className="flex items-center gap-2">
         {asset.image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <ResilientImage
             {...dragProps}
-            src={activityImageUrl(asset.image_url)}
+            src={asset.image_url}
             alt=""
+            fallback={fallback}
             className={`h-7 w-7 shrink-0 rounded-full object-cover ${
               canDrop ? "cursor-grab active:cursor-grabbing" : ""
             }`}
           />
-        ) : (
-          <span
-            {...dragProps}
-            style={{ background: colorFromString(asset.name) }}
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-neutral-950 ${
-              canDrop ? "cursor-grab active:cursor-grabbing" : ""
-            }`}
-          >
-            {tokenInitials(asset.name)}
-          </span>
-        )}
+        ) : fallback}
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}

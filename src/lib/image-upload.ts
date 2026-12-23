@@ -1,6 +1,12 @@
 // Leave room for multipart headers under Vercel's 4.5 MB request limit.
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+export const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+export const IMAGE_TYPES = Object.keys(IMAGE_EXTENSIONS);
 export const IMAGE_UPLOAD_HINT = "JPG, PNG, WebP or GIF · up to 4 MB";
 
 export function imageFileError(file: Pick<File, "size" | "type">): string | null {

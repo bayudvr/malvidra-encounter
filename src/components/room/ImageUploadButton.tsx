@@ -146,7 +146,7 @@ export function ImageUploadButton({
         ref={input}
         type="file"
         accept={IMAGE_TYPES.join(",")}
-        aria-label="Choose image to upload to Imgur"
+        aria-label="Choose image to upload"
         className="hidden"
         disabled={disabled || busy}
         onChange={(event) => {
@@ -170,7 +170,7 @@ export function ImageUploadButton({
         {busy ? "Uploading…" : "Choose image"}
       </Button>
       <p className={`mt-2 text-[10px] ${uploaded ? "text-emerald-400" : "text-neutral-500"}`} role="status">
-        {busy ? "Uploading to Imgur…" : uploaded ? "Image uploaded." : IMAGE_UPLOAD_HINT}
+        {busy ? "Uploading image…" : uploaded ? "Image uploaded." : IMAGE_UPLOAD_HINT}
       </p>
       {error && (
         <p className="mt-1 text-xs text-red-400" role="alert">

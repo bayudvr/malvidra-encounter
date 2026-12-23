@@ -1,8 +1,8 @@
 "use client";
 
-import { activityImageUrl } from "@/lib/encounter-activity";
 import { useMemo, useState } from "react";
 
+import { ResilientImage } from "@/components/ResilientImage";
 import { useToast } from "@/components/toast";
 import { colorFromString, initials } from "@/lib/utils";
 import { conditionColor } from "@/lib/conditions";
@@ -134,13 +134,17 @@ function RosterPortrait({ combatant, token }: { combatant: Combatant | null; tok
 
 function Portrait({ combatant, token, active = false }: { combatant: Combatant; token?: Token; active?: boolean }) {
   const downed = !combatant.is_player && combatant.hp !== null && combatant.hp <= 0;
+  const fallback = (
+    <span className={`flex h-full w-full items-center justify-center font-bold text-neutral-950 ${active ? "text-sm" : "text-[10px]"}`}
+      style={{ background: colorFromString(combatant.name) }}>
+      {initials(combatant.name)}
+    </span>
+  );
   return (
-    <div aria-hidden="true" className={`shrink-0 overflow-hidden rounded-full border-2 ${active ? "h-14 w-14 border-amber-400" : "h-9 w-9 border-neutral-600"} ${downed ? "opacity-50 grayscale" : ""}`}
-      style={{ background: token?.image_url ? undefined : colorFromString(combatant.name) }}>
+    <div aria-hidden="true" className={`shrink-0 overflow-hidden rounded-full border-2 ${active ? "h-14 w-14 border-amber-400" : "h-9 w-9 border-neutral-600"} ${downed ? "opacity-50 grayscale" : ""}`}>
       {token?.image_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={activityImageUrl(token.image_url)} alt="" className="h-full w-full object-cover" />
-      ) : <span className={`flex h-full w-full items-center justify-center font-bold text-neutral-950 ${active ? "text-sm" : "text-[10px]"}`}>{initials(combatant.name)}</span>}
+        <ResilientImage src={token.image_url} alt="" className="h-full w-full object-cover" fallback={fallback} />
+      ) : fallback}
     </div>
   );
 }

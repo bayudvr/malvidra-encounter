@@ -16,21 +16,39 @@ export function browserSupabaseUrl() {
   }
   return process.env.NEXT_PUBLIC_SUPABASE_URL!;
 }
-export function externalReferenceBase() {
-  if (encounterBase && typeof window !== "undefined" && window.location.hostname === "1575922929303294143.discordsays.com") {
-    return window.location.origin + "/encounter/api/activity-reference/";
-  }
-  return "https://raw.githubusercontent.com/5etools-mirror-3/5etools-src/main/data/";
+export const referenceSourceBase = "https://raw.githubusercontent.com/5etools-mirror-3/5etools-src/main/data/";
+export const roomImageBucket = "encounter-images";
+
+const storageBase = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
+const roomImagePath = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:jpg|png|webp|gif)$/;
+
+function isRoomImage(url: URL) {
+  if (!storageBase) return false;
+  const prefix = `${storageBase}/storage/v1/object/public/${roomImageBucket}/`;
+  const objectUrl = url.origin + url.pathname;
+  return objectUrl.startsWith(prefix) && roomImagePath.test(objectUrl.slice(prefix.length));
 }
 
 export const imageHosts = new Set(["i.imgur.com","5e.tools","raw.githubusercontent.com","i.pinimg.com","encrypted-tbn0.gstatic.com","www.dndbeyond.com","dndplaybook.lon1.cdn.digitaloceanspaces.com","cdn.phototourl.com","media.discordapp.net","upload.wikimedia.org","images-ext-1.discordapp.net","i.redd.it","github.com"]);
-export function activityImageUrl(value: string): string {
-  if (!encounterBase || typeof window === "undefined" || window.location.hostname !== "1575922929303294143.discordsays.com") return value;
+export function allowedImage(value: string | null): URL | null {
+  if (!value || value.length > 4096) return null;
   try {
     const url = new URL(value);
-    if (url.protocol === "https:" && !url.port && !url.username && !url.password && imageHosts.has(url.hostname)) {
-      return "/encounter/api/activity-image?url=" + encodeURIComponent(url.href);
+    if (!url.username && !url.password && (
+      (url.protocol === "https:" && !url.port && imageHosts.has(url.hostname)) || isRoomImage(url)
+    )) {
+      return url;
     }
-  } catch { /* use the original URL for local assets */ }
-  return value;
+  } catch { /* Local and invalid URLs don't need a proxy. */ }
+  return null;
+}
+
+export function imageProxyPath(castToken?: string) {
+  return encounterPath(castToken ? `/cast/${encodeURIComponent(castToken)}/image` : "/api/activity-image");
+}
+
+export function imageSources(url: string, proxyPath = imageProxyPath()) {
+  if (!allowedImage(url)) return [url];
+  const proxy = proxyPath + "?" + new URLSearchParams({ url });
+  return encounterBase ? [proxy, url] : [url, proxy];
 }

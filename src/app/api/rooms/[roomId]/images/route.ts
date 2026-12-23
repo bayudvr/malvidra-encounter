@@ -1,5 +1,8 @@
+import { randomUUID } from "node:crypto";
+
+import { roomImageBucket } from "@/lib/encounter-activity";
 import { createClient } from "@/lib/supabase/server";
-import { imageFileError, matchesImageType, MAX_IMAGE_BYTES } from "@/lib/image-upload";
+import { IMAGE_EXTENSIONS, imageFileError, matchesImageType, MAX_IMAGE_BYTES } from "@/lib/image-upload";
 
 export const runtime = "nodejs";
 
@@ -36,10 +39,6 @@ export async function POST(
     return Response.json({ error: "Only this room's DM can upload images." }, { status: 403 });
   }
 
-  const clientId = process.env.IMGUR_CLIENT_ID?.trim();
-  if (!clientId) {
-    return Response.json({ error: "Image uploads are not configured yet. You can still paste an image URL." }, { status: 503 });
-  }
   if (Number(request.headers.get("content-length")) > MAX_IMAGE_BYTES + 64 * 1024) {
     return Response.json({ error: "Image must be 4 MB or smaller." }, { status: 413 });
   }
@@ -65,31 +64,18 @@ export async function POST(
   }
 
   try {
-    const body = new FormData();
-    body.set("image", Buffer.from(bytes).toString("base64"));
-    body.set("type", "base64");
-    const response = await fetch("https://api.imgur.com/3/image", {
-      method: "POST",
-      headers: { Authorization: `Client-ID ${clientId}` },
-      body,
-      signal: AbortSignal.timeout(30_000),
+    const path = `${roomId.toLowerCase()}/${randomUUID()}.${IMAGE_EXTENSIONS[file.type]}`;
+    const bucket = supabase.storage.from(roomImageBucket);
+    const { error } = await bucket.upload(path, bytes, {
+      contentType: file.type,
+      cacheControl: "31536000",
+      upsert: false,
     });
-    if (response.status === 429) {
-      return Response.json({ error: "Imgur's upload limit was reached. Try again later or paste an image URL." }, { status: 429 });
+    if (error) {
+      return Response.json({ error: "Could not save this image. Try again or paste an image URL." }, { status: 502 });
     }
-    if (!response.ok) {
-      return Response.json({ error: "Imgur could not upload this image. Try again or paste an image URL." }, { status: 502 });
-    }
-
-    const result = await response.json();
-    const link = result?.data?.link;
-    if (!result?.success || typeof link !== "string" ||
-        !/^https:\/\/i\.imgur\.com\/[a-zA-Z0-9]+\.(?:jpe?g|png|webp|gif)$/i.test(link)) {
-      return Response.json({ error: "Imgur did not return a usable image URL. Try another image." }, { status: 502 });
-    }
-    // Keep credentials and Imgur management data out of the browser and database.
-    return Response.json({ url: link });
+    return Response.json({ url: bucket.getPublicUrl(path).data.publicUrl });
   } catch {
-    return Response.json({ error: "Could not reach Imgur. Try again or paste an image URL." }, { status: 502 });
+    return Response.json({ error: "Could not reach image storage. Try again or paste an image URL." }, { status: 502 });
   }
 }

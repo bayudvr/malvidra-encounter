@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
@@ -6,6 +7,7 @@ import ts from "typescript";
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
+import { PGlite } from "@electric-sql/pglite";
 
 const roomId = "11111111-1111-4111-8111-111111111111";
 const url = `http://localhost:3000/api/rooms/${roomId}/images`;
@@ -86,10 +88,11 @@ const uiImports = {
     Label: (props) => React.createElement("label", props),
   },
   "@/components/toast": { useToast: () => ({ error() {} }) },
+  "@/components/ResilientImage": { ResilientImage: () => null },
   "@/components/room/ImageUploadButton": {
     ImageUploadButton: ({ roomId }) => {
       assert.ok(roomId, "Upload must have a loaded room ID");
-      return React.createElement("button", { "data-upload-room": roomId }, "Upload to Imgur");
+      return React.createElement("button", { "data-upload-room": roomId }, "Choose image");
     },
   },
   "@/components/room/TokenFolderManager": {
@@ -103,7 +106,7 @@ test("scene form waits for the room to load before rendering its upload control"
   const { SceneList } = loadModule("../src/components/room/SceneList.tsx", uiImports);
   const room = { room: null, role: "dm", scenes: [] };
   const loading = renderToStaticMarkup(React.createElement(SceneList, { room }));
-  assert.ok(!loading.includes("Upload to Imgur"));
+  assert.ok(!loading.includes("Choose image"));
   const ready = renderToStaticMarkup(React.createElement(SceneList, {
     room: { ...room, room: { id: roomId } },
   }));
@@ -144,11 +147,26 @@ test("folder controls handle loading, saved folders, and a pending database upda
   assert.match(pending, /\sdisabled=""/);
 });
 
-function setup({ role = "dm", user = { id: "dm-user" }, configured = true,
-  memberError = null, upstreamStatus = 200, upstreamBody, fetchError } = {}) {
+function setup({ role = "dm", user = { id: "dm-user" }, memberError = null,
+  storageError = null, networkError = false } = {}) {
   const uploads = [];
   const supabase = {
     auth: { getUser: async () => ({ data: { user }, error: null }) },
+    storage: {
+      from(bucket) {
+        assert.equal(bucket, "encounter-images");
+        return {
+          async upload(path, bytes, options) {
+            uploads.push({ path, bytes, options });
+            if (networkError) throw new Error("storage network failed");
+            return { error: storageError };
+          },
+          getPublicUrl(path) {
+            return { data: { publicUrl: `https://project.supabase.co/storage/v1/object/public/${bucket}/${path}` } };
+          },
+        };
+      },
+    },
     from(table) {
       assert.equal(table, "room_members");
       const filters = {};
@@ -165,15 +183,8 @@ function setup({ role = "dm", user = { id: "dm-user" }, configured = true,
   const { POST } = loadModule("../src/app/api/rooms/[roomId]/images/route.ts", {
     "@/lib/supabase/server": { createClient: async () => supabase },
     "@/lib/image-upload": validation,
-  }, {
-    process: { env: configured ? { IMGUR_CLIENT_ID: "test-client-id" } : {} },
-    fetch: async (endpoint, options) => {
-      uploads.push({ endpoint, options });
-      if (fetchError) throw new Error("upstream unavailable");
-      return Response.json(upstreamBody ?? {
-        success: true, data: { link: "https://i.imgur.com/Test123.png", deletehash: "private-delete-hash" },
-      }, { status: upstreamStatus });
-    },
+    "@/lib/encounter-activity": webPaths,
+    "node:crypto": { randomUUID },
   });
   return { uploads, send: (request = imageRequest()) => POST(request, { params: Promise.resolve({ roomId }) }) };
 }
@@ -190,7 +201,6 @@ for (const [name, options, status] of [
   ["rejects spectators", { role: "spectator" }, 403],
   ["rejects users outside this room", { role: null }, 403],
   ["fails closed on membership lookup errors", { memberError: { message: "unavailable" } }, 503],
-  ["handles missing Imgur configuration", { configured: false }, 503],
 ]) {
   test(name, async () => {
     const app = setup(options);
@@ -198,6 +208,70 @@ for (const [name, options, status] of [
     assert.equal(app.uploads.length, 0);
   });
 }
+
+test("Storage policy lets a DM write new images only in their own room", async () => {
+  const db = new PGlite();
+  const dm = randomUUID();
+  const player = randomUUID();
+  const foreignRoom = randomUUID();
+  const key = `${roomId}/${randomUUID()}.png`;
+  const insert = (path) => db.query("insert into storage.objects values ($1, $2)", ["encounter-images", path]);
+  try {
+    await db.exec(`
+      create role authenticated;
+      create role anon;
+      create schema auth;
+      create function auth.uid() returns uuid language sql stable as
+        $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+      create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
+      create function public.gen_random_bytes(integer) returns bytea language sql as
+        $$ select decode(repeat('ab',$1),'hex') $$;
+      create publication supabase_realtime;
+      create schema storage;
+      create table storage.buckets (
+        id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]
+      );
+      create table storage.objects (bucket_id text references storage.buckets, name text, primary key (bucket_id, name));
+      alter table storage.objects enable row level security;
+      grant usage on schema storage to authenticated, anon;
+      grant select, insert, update, delete on storage.objects to authenticated, anon;
+    `);
+    const migrations = new URL("../supabase/migrations/", import.meta.url);
+    const initial = readFileSync(new URL("0001_init.sql", migrations), "utf8");
+    await db.exec(initial.replace("create extension if not exists pgcrypto;", ""));
+    const storage = readFileSync(new URL("20261223080621_room_image_storage.sql", migrations), "utf8");
+    await db.exec(storage);
+    await db.exec(storage);
+    await db.query("insert into auth.users (id, email) values ($1, 'dm@test'), ($2, 'player@test')", [dm, player]);
+    await db.query(
+      "insert into public.rooms (id, name, dm_id, invite_code) values ($1, 'DM room', $2, 'ROOM1'), ($3, 'Other room', $4, 'ROOM2')",
+      [roomId, dm, foreignRoom, player],
+    );
+    await db.query("insert into public.room_members (room_id, user_id, role) values ($1, $2, 'player')", [roomId, player]);
+    assert.deepEqual((await db.query("select public, file_size_limit, allowed_mime_types from storage.buckets")).rows, [{
+      public: true,
+      file_size_limit: validation.MAX_IMAGE_BYTES,
+      allowed_mime_types: ["image/jpeg", "image/png", "image/webp", "image/gif"],
+    }]);
+
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [dm]);
+    await insert(key);
+    await assert.rejects(insert(`${foreignRoom}/${randomUUID()}.png`), /row-level security/);
+    await assert.rejects(insert("invalid/path.svg"), /row-level security/);
+    assert.deepEqual((await db.query("select name from storage.objects")).rows, []);
+    await db.query("update storage.objects set name = 'updated'");
+
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [player]);
+    await assert.rejects(insert(`${roomId}/${randomUUID()}.png`), /row-level security/);
+    await db.exec("reset role; set role anon");
+    await assert.rejects(insert(`${roomId}/${randomUUID()}.png`), /row-level security/);
+    await db.exec("reset role");
+    assert.deepEqual((await db.query("select name from storage.objects")).rows, [{ name: key }]);
+  } finally {
+    await db.close();
+  }
+});
 
 for (const [name, request, status] of [
   ["rejects cross-origin uploads", () => imageRequest({ headers: { origin: "https://other.example" } }), 403],
@@ -215,25 +289,26 @@ for (const [name, request, status] of [
   });
 }
 
-test("DM upload uses server credentials and returns only the direct image URL", async () => {
+test("DM upload stores validated bytes under a unique room path and returns the public URL", async () => {
   const app = setup();
   const response = await app.send();
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { url: "https://i.imgur.com/Test123.png" });
   assert.equal(app.uploads.length, 1);
-  const { endpoint, options } = app.uploads[0];
-  assert.equal(endpoint, "https://api.imgur.com/3/image");
-  assert.equal(options.headers.Authorization, "Client-ID test-client-id");
-  assert.equal(options.body.get("type"), "base64");
-  assert.deepEqual(Buffer.from(options.body.get("image"), "base64"), png);
+  const { path, options, bytes } = app.uploads[0];
+  assert.match(path, new RegExp(`^${roomId}/[a-f0-9-]{36}\\.png$`));
+  assert.deepEqual(await response.json(), {
+    url: `https://project.supabase.co/storage/v1/object/public/encounter-images/${path}`,
+  });
+  assert.equal(options.contentType, "image/png");
+  assert.equal(options.upsert, false);
+  assert.deepEqual(Buffer.from(bytes), png);
+  assert.equal((await app.send()).status, 200);
+  assert.notEqual(app.uploads[1].path, path);
 });
 
 for (const [name, options, status] of [
-  ["handles Imgur rate limits", { upstreamStatus: 429 }, 429],
-  ["handles rejected uploads", { upstreamStatus: 403 }, 502],
-  ["handles network failures", { fetchError: true }, 502],
-  ["rejects unexpected returned URLs", { upstreamBody: { success: true, data: { link: "https://other.example/file.png" } } }, 502],
-  ["rejects unsuccessful API results", { upstreamBody: { success: false } }, 502],
+  ["handles rejected uploads", { storageError: { message: "bucket details" } }, 502],
+  ["handles network failures", { networkError: true }, 502],
 ]) {
   test(name, async () => {
     const app = setup(options);
@@ -241,7 +316,6 @@ for (const [name, options, status] of [
     assert.equal(response.status, status);
     const body = await response.json();
     assert.equal(typeof body.error, "string");
-    assert.ok(!JSON.stringify(body).includes("test-client-id"));
-    assert.ok(!JSON.stringify(body).includes("private-delete-hash"));
+    assert.doesNotMatch(body.error, /bucket details|storage network failed/);
   });
 }

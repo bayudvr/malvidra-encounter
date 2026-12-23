@@ -516,7 +516,7 @@ export function SceneCanvas({
   const [attackLongRange, setAttackLongRange] = useState("");
   const [attackModifier, setAttackModifier] = useState("0");
 
-  const [mapImage] = useImage(scene.map_url);
+  const [mapImage, mapImageStatus] = useImage(scene.map_url);
 
   // Reset selection and any in-progress map tool when scene changes
   useEffect(() => {
@@ -2405,6 +2405,11 @@ export function SceneCanvas({
     >
       {/* One flow for camera, tool help and active areas avoids overlapping map controls. */}
       <div className="pointer-events-none absolute left-2 top-2 z-[35] flex max-h-[calc(100%-1rem)] max-w-[calc(100%-1rem)] flex-col items-start gap-2 overflow-y-auto [&>*]:shrink-0">
+        {scene.map_url && mapImageStatus === "failed" && (
+          <p role="status" className="rounded border border-neutral-700 bg-neutral-950/90 px-2 py-1 text-xs text-neutral-300">
+            Map image unavailable. Showing grid.
+          </p>
+        )}
         {isDM && (
           <button type="button" onClick={() => void toggleFollow()}
             disabled={room.room?.active_scene_id !== scene.id}

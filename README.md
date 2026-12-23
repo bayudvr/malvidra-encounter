@@ -73,16 +73,16 @@ Open <http://localhost:3000>.
 
 ### Scene and token image uploads
 
-Set `IMGUR_CLIENT_ID` in `.env.local` to enable anonymous Imgur uploads for DMs.
-On Vercel, set the same server-only variable in the deployment's environment.
-DMs can use **Upload to Imgur** when creating a scene or library token, or when
-replacing an existing scene map or library token image. JPG, PNG, WebP and GIF
-files up to 4 MB are supported. Wait for the upload before adding a new scene or
-token; existing images are saved automatically. Replacing a library token image
-also updates tokens already placed from it. Manual image URLs remain available.
-Only image URLs are stored in the database; image files are hosted by Imgur.
-Removing a scene or token does not delete its image from Imgur. Imgur's hosting
-[terms](https://imgur.com/tos) apply, including its restrictions on CDN usage.
+Apply the [room image storage migration](supabase/migrations/20261223080621_room_image_storage.sql)
+before deploying uploads. The existing Supabase project URL and anon key are enough.
+
+DMs can use **Choose image** or drop a JPG, PNG, WebP, or GIF up to 4 MB.
+New uploads go to the project's `encounter-images` bucket, and scenes and tokens
+store the public image URL. Anyone with the URL can view the image, including Cast
+receivers. Removing a scene or token leaves the file in Storage.
+
+Existing Imgur URLs and manually pasted links are still supported. Files behind
+those links stay at their original hosts.
 
 ## Trying it end-to-end
 

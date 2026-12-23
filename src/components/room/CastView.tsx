@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import dynamic from "next/dynamic";
 
 import { useRoomState } from "@/lib/room/useRoomState";
+import { imageProxyPath } from "@/lib/encounter-activity";
+import { ImageProxyContext } from "@/lib/image-proxy-context";
 import { createCastClient } from "@/lib/supabase/client";
 import { InitiativeBar } from "@/components/initiative/InitiativeBar";
 import { Logo } from "@/components/Logo";
@@ -83,18 +85,20 @@ export function CastView({
         </div>
       )}
 
-      <main className="relative min-h-0 flex-1">
-        {inCombat && scene && <InitiativeBar room={room} scene={scene} />}
-        {scene ? (
-          <SceneCanvas room={room} scene={scene} castMode />
-        ) : (
-          <div className="flex h-full items-center justify-center p-6 text-center text-sm text-neutral-600">
-            {room.loading
-              ? "Loading…"
-              : "Waiting for the DM to open a scene…"}
-          </div>
-        )}
-      </main>
+      <ImageProxyContext.Provider value={imageProxyPath(castToken)}>
+        <main className="relative min-h-0 flex-1">
+          {inCombat && scene && <InitiativeBar room={room} scene={scene} />}
+          {scene ? (
+            <SceneCanvas room={room} scene={scene} castMode />
+          ) : (
+            <div className="flex h-full items-center justify-center p-6 text-center text-sm text-neutral-600">
+              {room.loading
+                ? "Loading…"
+                : "Waiting for the DM to open a scene…"}
+            </div>
+          )}
+        </main>
+      </ImageProxyContext.Provider>
     </div>
   );
 }
