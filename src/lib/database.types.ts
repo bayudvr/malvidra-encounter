@@ -272,6 +272,12 @@ export interface Database {
         };
         Relationships: [];
       };
+      token_character_sheets: {
+        Row: { token_id: string; url: string };
+        Insert: { token_id: string; url: string };
+        Update: { url?: string };
+        Relationships: [];
+      };
       chat_messages: {
         Row: {
           id: string;
