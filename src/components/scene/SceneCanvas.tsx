@@ -2400,32 +2400,52 @@ export function SceneCanvas({
       }}
       onDrop={handleAssetDrop}
     >
-      {isDM && (
-        <button type="button" onClick={() => void toggleFollow()}
-          disabled={room.room?.active_scene_id !== scene.id}
-          aria-pressed={!!room.room?.force_view_sync}
-          title="Force player camera to follow pan and zoom. Activate the scene before using it."
-          className={`absolute left-2 top-2 z-[35] rounded-lg border px-3 py-2 text-xs font-semibold shadow-lg disabled:opacity-50 ${room.room?.force_view_sync ? "border-amber-400 bg-amber-400/20 text-amber-200" : "border-neutral-700 bg-neutral-950/90 text-neutral-300"}`}
-        >
-          {room.room?.force_view_sync ? "🔒 Player View: Following" : "🔓 Force Follow View"}
-        </button>
-      )}
-      {forceFollow && <div className="pointer-events-none absolute left-2 top-2 z-[35] rounded border border-amber-600/60 bg-neutral-950/90 px-3 py-2 text-xs text-amber-300">🔒 Camera follows DM</div>}
-      {!readOnly && <button type="button" onClick={() => setShowShortcuts((v) => !v)}
-        aria-expanded={showShortcuts} aria-label="Show keyboard shortcuts"
-        className={`absolute left-2 top-14 z-[35] rounded border px-2 py-1 text-xs ${showShortcuts ? "border-amber-500 bg-amber-500/20 text-amber-200" : "border-neutral-700 bg-neutral-950/90 text-neutral-300"}`}>⌨ Shortcuts (?)</button>}
-      {showShortcuts && !readOnly && (
-        <div className="absolute left-2 top-24 z-[40] max-w-[min(90vw,22rem)] rounded-xl border border-neutral-700 bg-neutral-950/95 p-3 text-xs text-neutral-200 shadow-2xl" role="dialog" aria-label="Keyboard shortcuts">
-          <div className="mb-2 flex items-center justify-between gap-3"><strong>Map shortcuts</strong><button type="button" onClick={() => setShowShortcuts(false)} aria-label="Close keyboard shortcuts">✕</button></div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            {[
-              ["V","Select (DM)"],["M","Measure"],["A","AOE circle"],["1–4","AOE shapes"],
-              ["T","Target"],["D","Draw"],["F","Fog (DM)"],["L hold","Laser"],["Esc","Clear tools"],["?","Toggle help"],
-            ].map(([key,label]) => <div key={key}><kbd className="rounded bg-neutral-800 px-1.5 py-0.5 text-amber-300">{key}</kbd> {label}</div>)}
+      {/* One flow for camera, tool help and active areas avoids overlapping map controls. */}
+      <div className="pointer-events-none absolute left-2 top-2 z-[35] flex max-h-[calc(100%-1rem)] max-w-[calc(100%-1rem)] flex-col items-start gap-2 overflow-y-auto [&>*]:shrink-0">
+        {isDM && (
+          <button type="button" onClick={() => void toggleFollow()}
+            disabled={room.room?.active_scene_id !== scene.id}
+            aria-pressed={!!room.room?.force_view_sync}
+            title="Force player camera to follow pan and zoom. Activate the scene before using it."
+            className={`pointer-events-auto max-w-full rounded-lg border px-3 py-2 text-xs font-semibold shadow-lg disabled:opacity-50 ${room.room?.force_view_sync ? "border-amber-400 bg-amber-400/20 text-amber-200" : "border-neutral-700 bg-neutral-950/90 text-neutral-300"}`}
+          >
+            {room.room?.force_view_sync ? "🔒 Player View: Following" : "🔓 Force Follow View"}
+          </button>
+        )}
+        {forceFollow && <div className="pointer-events-none max-w-full rounded border border-amber-600/60 bg-neutral-950/90 px-3 py-2 text-xs text-amber-300">🔒 Camera follows DM</div>}
+        {!readOnly && <button type="button" onClick={() => setShowShortcuts((v) => !v)}
+          aria-expanded={showShortcuts} aria-label="Show keyboard shortcuts"
+          className={`pointer-events-auto max-w-full rounded border px-2 py-1 text-xs ${showShortcuts ? "border-amber-500 bg-amber-500/20 text-amber-200" : "border-neutral-700 bg-neutral-950/90 text-neutral-300"}`}>⌨ Shortcuts (?)</button>}
+        {remoteAoes.size > 0 && (
+          <div className="pointer-events-auto w-full max-w-64 rounded-lg border border-purple-700 bg-neutral-950/95 p-2 text-xs text-neutral-200 shadow-xl">
+            <button type="button" aria-expanded={aoeListOpen} onClick={() => setAoeListOpen((open) => !open)} className="min-h-11 px-2 font-semibold">
+              Active AOE ({remoteAoes.size}) {aoeListOpen ? "▴" : "▾"}
+            </button>
+            {aoeListOpen && <ul className="max-h-48 space-y-1 overflow-y-auto">
+              {[...remoteAoes.values()].map((area, index) => (
+                <li key={area.id} className="flex items-center gap-2 border-t border-neutral-800 px-2">
+                  <span className="min-w-0 flex-1 truncate">{index + 1}. {area.mode} · {area.authorName}</span>
+                  {!readOnly && (isDM || area.userId === room.userId) && (
+                    <button type="button" aria-label={`Delete AOE ${index + 1}: ${area.mode} by ${area.authorName}`} onClick={() => removeAoe(area.id)} className="min-h-11 px-2 text-red-300">Delete</button>
+                  )}
+                </li>
+              ))}
+            </ul>}
           </div>
-          <p className="mt-3 text-neutral-500">Shortcuts pause while you type in a field.</p>
-        </div>
-      )}
+        )}
+        {showShortcuts && !readOnly && (
+          <div className="pointer-events-auto max-w-[min(100%,22rem)] rounded-xl border border-neutral-700 bg-neutral-950/95 p-3 text-xs text-neutral-200 shadow-2xl" role="dialog" aria-label="Keyboard shortcuts">
+            <div className="mb-2 flex items-center justify-between gap-3"><strong>Map shortcuts</strong><button type="button" onClick={() => setShowShortcuts(false)} aria-label="Close keyboard shortcuts">✕</button></div>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+              {[
+                ["V","Select (DM)"],["M","Measure"],["A","AOE circle"],["1–4","AOE shapes"],
+                ["T","Target"],["D","Draw"],["F","Fog (DM)"],["L hold","Laser"],["Esc","Clear tools"],["?","Toggle help"],
+              ].map(([key,label]) => <div key={key}><kbd className="rounded bg-neutral-800 px-1.5 py-0.5 text-amber-300">{key}</kbd> {label}</div>)}
+            </div>
+            <p className="mt-3 text-neutral-500">Shortcuts pause while you type in a field.</p>
+          </div>
+        )}
+      </div>
       <Stage
         ref={stageRef}
         width={size.w}
@@ -3901,24 +3921,6 @@ export function SceneCanvas({
           </div>
         );
       })()}
-
-      {remoteAoes.size > 0 && (
-        <div className="absolute left-2 top-2 z-20 max-w-64 rounded-lg border border-purple-700 bg-neutral-950/95 p-2 text-xs text-neutral-200 shadow-xl">
-          <button type="button" aria-expanded={aoeListOpen} onClick={() => setAoeListOpen((open) => !open)} className="min-h-11 px-2 font-semibold">
-            Active AOE ({remoteAoes.size}) {aoeListOpen ? "▴" : "▾"}
-          </button>
-          {aoeListOpen && <ul className="max-h-48 space-y-1 overflow-y-auto">
-            {[...remoteAoes.values()].map((area, index) => (
-              <li key={area.id} className="flex items-center gap-2 border-t border-neutral-800 px-2">
-                <span className="min-w-0 flex-1 truncate">{index + 1}. {area.mode} · {area.authorName}</span>
-                {!readOnly && (isDM || area.userId === room.userId) && (
-                  <button type="button" aria-label={`Delete AOE ${index + 1}: ${area.mode} by ${area.authorName}`} onClick={() => removeAoe(area.id)} className="min-h-11 px-2 text-red-300">Delete</button>
-                )}
-              </li>
-            ))}
-          </ul>}
-        </div>
-      )}
 
       {isDM && selectedToken && (
         <TokenInspector
