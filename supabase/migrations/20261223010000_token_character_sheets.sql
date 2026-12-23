@@ -10,6 +10,7 @@ grant select, insert, update, delete on public.token_character_sheets to authent
 
 -- Authorize from the actual token's room, not a caller-supplied room ID.
 -- A member must still be a player in that room and own the token.
+drop policy if exists token_character_sheets_owner_or_dm on public.token_character_sheets;
 create policy token_character_sheets_owner_or_dm
   on public.token_character_sheets for all to authenticated
   using (
