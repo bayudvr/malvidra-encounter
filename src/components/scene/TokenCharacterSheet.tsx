@@ -5,7 +5,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { useToast } from "@/components/toast";
 import { isDiscordActivity } from "@/lib/activity-discord-client";
-import { externalSheetProvider, safeSheetUrl } from "@/lib/character-sheet-url";
+import { externalSheetProvider, providerPreviewDocument, safeSheetUrl } from "@/lib/character-sheet-url";
 import type { RoomStore } from "@/lib/room/useRoomState";
 import type { Token } from "@/lib/room/types";
 
@@ -47,7 +47,8 @@ export function TokenCharacterSheet({ room, token, onClose }: { room: RoomStore;
   const supabase = room.supabase;
   const tokenId = token.id;
   const provider = url ? externalSheetProvider(url) : null;
-  const canPreview = !provider && !isDiscordActivity();
+  const providerDocument = url && provider ? providerPreviewDocument(url) : null;
+  const canPreview = !isDiscordActivity() && (!provider || Boolean(providerDocument));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -182,14 +183,22 @@ export function TokenCharacterSheet({ room, token, onClose }: { room: RoomStore;
             {url && !editing && canPreview && preview && (
               <>
                 <p className="shrink-0 text-xs text-neutral-400">If the preview is blank or asks you to sign in, open the sheet in your browser.</p>
-                <iframe title={`${token.label} character sheet`} src={url} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 rounded-lg border border-neutral-700 bg-white" style={{ pointerEvents: moving ? "none" : undefined }} />
+                <iframe
+                  title={`${token.label} character sheet`}
+                  src={providerDocument ? undefined : url}
+                  srcDoc={providerDocument ?? undefined}
+                  sandbox={providerDocument ? "allow-scripts allow-forms allow-same-origin" : "allow-scripts allow-forms"}
+                  referrerPolicy="no-referrer"
+                  className="min-h-0 w-full flex-1 rounded-lg border border-neutral-700 bg-white"
+                  style={{ pointerEvents: moving ? "none" : undefined }}
+                />
               </>
             )}
-            {url && !editing && !canPreview && (
-              <div className="min-h-0 space-y-2 overflow-y-auto rounded-lg border border-neutral-700 p-3">
-                <p className="text-xs text-neutral-300">
-                  Open the sheet in your browser to use your account and the provider’s sharing permissions.
-                </p>
+            {url && !editing && (!canPreview || provider) && (
+              <div className="shrink-0 space-y-2 rounded-lg border border-neutral-700 p-2">
+                {!canPreview && (
+                  <p className="text-xs text-neutral-300">Open the sheet in your browser to use your account and the provider’s sharing permissions.</p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <input ref={shareLink} aria-label="Saved character sheet link" readOnly
                     value={url} onFocus={(event) => event.currentTarget.select()}
